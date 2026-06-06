@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>发布商品 - 校园二手交易平台</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- 自定义样式 -->
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body>
+    <!-- 导航栏 -->
+    <nav class="navbar navbar-expand-lg navbar-campus sticky-top">
+        <div class="container">
+            <a class="navbar-brand" href="{{ url_for('index_page') }}">
+                🏫 校园二手交易平台
+            </a>
+            <div class="d-flex align-items-center">
+                <a href="{{ url_for('index_page') }}" class="btn btn-outline-light me-2">返回首页</a>
+                <a href="{{ url_for('dashboard_page') }}" class="btn btn-outline-light">我的商品</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 主内容区 -->
+    <div class="container mt-4">
+        <div class="row justify-content-center">
+            <div class="col-md-8 col-lg-6">
+                <div class="card campus-card">
+                    <div class="card-body p-4">
+                        <h3 class="text-center mb-4">发布商品</h3>
+
+                        <!-- 发布表单 -->
+                        <form id="publishForm">
+                            <!-- 商品名称 -->
+                            <div class="mb-3">
+                                <label for="goodsName" class="form-label">商品名称 <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="goodsName" name="name"
+                                       placeholder="请输入商品名称" required maxlength="100">
+                            </div>
+
+                            <!-- 分类 -->
+                            <div class="mb-3">
+                                <label for="categoryId" class="form-label">商品分类 <span class="text-danger">*</span></label>
+                                <select class="form-select" id="categoryId" name="category_id" required>
+                                    <option value="">请选择分类</option>
+                                    <!-- 分类选项由 JS 动态渲染 -->
+                                </select>
+                            </div>
+
+                            <!-- 价格 -->
+                            <div class="mb-3">
+                                <label for="goodsPrice" class="form-label">价格（元）<span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    <span class="input-group-text">¥</span>
+                                    <input type="number" class="form-control" id="goodsPrice" name="price"
+                                           placeholder="0.00" step="0.01" min="0.01" required>
+                                </div>
+                            </div>
+
+                            <!-- 商品描述 -->
+                            <div class="mb-3">
+                                <label for="goodsContent" class="form-label">商品描述</label>
+                                <textarea class="form-control" id="goodsContent" name="content"
+                                          rows="5" placeholder="请详细描述商品的成色、使用情况等（选填）"></textarea>
+                            </div>
+
+                            <!-- 商品图片 -->
+                            <div class="mb-3">
+                                <label for="goodsImage" class="form-label">商品图片</label>
+                                <input type="file" class="form-control" id="goodsImage" name="image"
+                                       accept="image/*" onchange="previewImage(this)">
+                                <div class="form-text">支持 JPG、PNG、GIF 格式，建议尺寸 800x800</div>
+                                <!-- 图片预览 -->
+                                <div id="imagePreview" class="mt-3" style="display: none;">
+                                    <img id="previewImg" src="" alt="预览" style="max-width: 200px; max-height: 200px; border-radius: 8px;">
+                                    <button type="button" class="btn btn-outline-danger btn-sm ms-2" onclick="removeImage()">删除</button>
+                                </div>
+                            </div>
+
+                            <!-- 提示信息 -->
+                            <div class="alert alert-info small">
+                                <strong>温馨提示：</strong>
+                                <ul class="mb-0">
+                                    <li>请如实描述商品情况，避免交易纠纷</li>
+                                    <li>价格请参考市场价，性价比更高</li>
+                                    <li>商品发布后默认处于"在售"状态</li>
+                                </ul>
+                            </div>
+
+                            <!-- 提交按钮 -->
+                            <div class="d-grid gap-2">
+                                <button type="submit" class="btn btn-campus btn-lg" id="submitBtn">
+                                    <span id="btnText">立即发布</span>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap 5 JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- API 模块 -->
+    <script src="{{ url_for('static', filename='js/api.js') }}"></script>
+
+    <script>
+        // 保存上传后的图片URL
+        let uploadedImageUrl = '';
+
+        // ========== 初始化 ==========
+        document.addEventListener('DOMContentLoaded', async function() {
+            // 检查登录状态
+            const loginCheck = await AuthAPI.getCurrentUser();
+            if (!loginCheck.success || !loginCheck.data.success) {
+                showToast('请先登录', 'warning');
+                setTimeout(() => {
+                    window.location.href = '{{ url_for("login_page") }}';
+                }, 1500);
+                return;
+            }
+
+            // 加载分类数据
+            await loadCategories();
+
+            // 绑定表单提交
+            document.getElementById('publishForm').addEventListener('submit', handlePublish);
+        });
+
+        /**
+         * 加载分类数据
+         * 从后端获取所有分类，填充到下拉框
+         */
+        async function loadCategories() {
+            try {
+                const result = await GoodsAPI.categories();
+                if (result.success && result.data.success) {
+                    const categories = result.data.data;
+                    const select = document.getElementById('categoryId');
+                    select.innerHTML = '<option value="">请选择分类</option>' +
+                        categories.map(cat =>
+                            `<option value="${cat.id}">${cat.name}</option>`
+                        ).join('');
+                }
+            } catch (error) {
+                console.error('加载分类失败:', error);
+                showToast('加载分类失败', 'error');
+            }
+        }
+
+        /**
+         * 图片预览
+         */
+        function previewImage(input) {
+            if (input.files && input.files[0]) {
+                const file = input.files[0];
+
+                // 验证文件类型
+                if (!file.type.startsWith('image/')) {
+                    showToast('请选择图片文件', 'error');
+                    input.value = '';
+                    return;
+                }
+
+                // 预览图片
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    document.getElementById('previewImg').src = e.target.result;
+                    document.getElementById('imagePreview').style.display = 'block';
+                };
+                reader.readAsDataURL(file);
+
+                // 自动上传图片
+                uploadImage(file);
+            }
+        }
+
+        /**
+         * 上传图片到服务器
+         */
+        async function uploadImage(file) {
+            const formData = new FormData();
+            formData.append('file', file);
+
+            try {
+                const response = await fetch('/api/upload', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    uploadedImageUrl = data.data.url;
+                    showToast('图片上传成功', 'success');
+                } else {
+                    showToast(data.message || '图片上传失败', 'error');
+                    removeImage();
+                }
+            } catch (error) {
+                console.error('上传图片失败:', error);
+                showToast('图片上传失败', 'error');
+                removeImage();
+            }
+        }
+
+        /**
+         * 删除已上传的图片
+         */
+        function removeImage() {
+            document.getElementById('goodsImage').value = '';
+            document.getElementById('imagePreview').style.display = 'none';
+            document.getElementById('previewImg').src = '';
+            uploadedImageUrl = '';
+        }
+
+        /**
+         * 发布商品表单提交处理
+         *
+         * 业务逻辑：
+         * 1. 校验必填参数
+         * 2. 先上传图片（如有）
+         * 3. 调用后端发布商品 API
+         * 4. 发布成功后跳转到我的商品管理页
+         *
+         * 防越权说明：
+         * - 后端从 session 获取当前用户 ID 作为 user_id
+         * - 不接受客户端传入的 user_id，防止伪造发布人
+         */
+        document.getElementById('publishForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+
+            const name = document.getElementById('goodsName').value.trim();
+            const category_id = parseInt(document.getElementById('categoryId').value);
+            const price = parseFloat(document.getElementById('goodsPrice').value);
+            const content = document.getElementById('goodsContent').value.trim();
+
+            // 参数校验
+            if (!name) {
+                showToast('请输入商品名称', 'error');
+                return;
+            }
+            if (!category_id) {
+                showToast('请选择商品分类', 'error');
+                return;
+            }
+            if (!price || price <= 0) {
+                showToast('请输入有效的价格', 'error');
+                return;
+            }
+
+            // 禁用提交按钮
+            const submitBtn = document.getElementById('submitBtn');
+            const btnText = document.getElementById('btnText');
+            submitBtn.disabled = true;
+            btnText.textContent = '发布中...';
+
+            try {
+                const result = await GoodsAPI.publish({
+                    name: name,
+                    category_id: category_id,
+                    price: price,
+                    content: content || '',
+                    image_url: uploadedImageUrl || null
+                });
+
+                if (result.success && result.data.success) {
+                    showToast('发布成功！', 'success');
+                    // 跳转到我的商品管理页
+                    setTimeout(() => {
+                        window.location.href = '{{ url_for("dashboard_page") }}';
+                    }, 1500);
+                } else {
+                    showToast(result.data.message || '发布失败', 'error');
+                }
+            } catch (error) {
+                showToast('网络错误，请稍后重试', 'error');
+            } finally {
+                submitBtn.disabled = false;
+                btnText.textContent = '立即发布';
+            }
+        });
+    </script>
+</body>
+</html>

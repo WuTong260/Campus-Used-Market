@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>商品详情 - 校园二手交易平台</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- 自定义样式 -->
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body>
+    <!-- 导航栏 -->
+    <nav class="navbar navbar-expand-lg navbar-campus sticky-top">
+        <div class="container">
+            <a class="navbar-brand" href="{{ url_for('index_page') }}">
+                🏫 校园二手交易平台
+            </a>
+            <div class="d-flex align-items-center">
+                <a href="{{ url_for('index_page') }}" class="btn btn-outline-light me-2">返回首页</a>
+                <a href="{{ url_for('orders_page') }}" class="btn btn-outline-light">我的订单</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 主内容区 -->
+    <div class="container mt-4">
+        <div id="goodsDetail">
+            <!-- 商品详情由 JS 动态渲染 -->
+            <div class="text-center py-5">
+                <div class="spinner-border text-primary" role="status"></div>
+                <p class="mt-2 text-muted">加载中...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 购买模态框 -->
+    <div class="modal fade" id="buyModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">确认购买</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-info">
+                        <strong>商品：</strong><span id="buyGoodsName"></span><br>
+                        <strong>价格：</strong><span class="price-tag" id="buyGoodsPrice"></span>
+                    </div>
+
+                    <input type="hidden" id="buyGoodsId">
+
+                    <div class="mb-3">
+                        <label class="form-label">联系方式 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="buyContact" placeholder="请输入手机号或微信" required>
+                        <div class="form-text">方便卖家联系你</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">留言（可选）</label>
+                        <textarea class="form-control" id="buyMessage" rows="3" placeholder="有什么想对卖家说的..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-campus" id="confirmBuyBtn" onclick="handleBuy()">确认下单</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap 5 JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- API 模块 -->
+    <script src="{{ url_for('static', filename='js/api.js') }}"></script>
+
+    <script>
+        /**
+         * 获取 URL 中的商品 ID
+         */
+        function getGoodsIdFromUrl() {
+            const pathParts = window.location.pathname.split('/');
+            return parseInt(pathParts[pathParts.length - 1]);
+        }
+
+        /**
+         * 加载商品详情
+         * 调用后端商品详情 API，获取商品完整信息
+         * 包括：商品信息、发布人信息、分类信息
+         */
+        async function loadGoodsDetail() {
+            const goodsId = getGoodsIdFromUrl();
+            const detailEl = document.getElementById('goodsDetail');
+
+            if (!goodsId || isNaN(goodsId)) {
+                detailEl.innerHTML = `
+                    <div class="empty-state">
+                        <div style="font-size: 4rem; opacity: 0.3;">❓</div>
+                        <h5 class="mt-3">商品不存在</h5>
+                        <a href="{{ url_for('index_page') }}" class="btn btn-primary mt-3">返回首页</a>
+                    </div>
+                `;
+                return;
+            }
+
+            try {
+                const result = await GoodsAPI.detail(goodsId);
+
+                if (result.success && result.data.success) {
+                    renderGoodsDetail(result.data.data);
+                } else {
+                    detailEl.innerHTML = `
+                        <div class="empty-state">
+                            <div style="font-size: 4rem; opacity: 0.3;">❓</div>
+                            <h5 class="mt-3">商品不存在或已被删除</h5>
+                            <a href="{{ url_for('index_page') }}" class="btn btn-primary mt-3">返回首页</a>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                console.error('加载商品详情失败:', error);
+                detailEl.innerHTML = `<div class="text-center text-muted py-5">加载失败，请稍后重试</div>`;
+            }
+        }
+
+        /**
+         * 渲染商品详情
+         * @param {object} goods - 商品完整数据
+         */
+        function renderGoodsDetail(goods) {
+            const detailEl = document.getElementById('goodsDetail');
+            const statusClass = goods.status === 1 ? 'status-on-sale' : 'status-sold';
+            const statusText = goods.status === 1 ? '在售' : '已售/下架';
+
+            // 根据状态决定购买按钮是否显示
+            const buyButton = goods.status === 1 ? `
+                <button class="btn btn-campus btn-lg" id="buyBtn" onclick="showBuyModal()">
+                    立即购买
+                </button>
+            ` : `
+                <button class="btn btn-secondary btn-lg" disabled>
+                    商品已下架
+                </button>
+            `;
+
+            // 根据是否有图片决定显示内容
+            const imageContent = goods.image_url
+                ? `<img src="${goods.image_url}" alt="${escapeHtml(goods.name)}" style="width: 100%; height: 100%; object-fit: cover;">`
+                : `<span style="font-size: 8rem; opacity: 0.5;">📱</span>`;
+
+            detailEl.innerHTML = `
+                <div class="row">
+                    <!-- 左侧：商品图片 -->
+                    <div class="col-md-6 mb-4">
+                        <div class="card campus-card">
+                            <div class="card-img-top d-flex align-items-center justify-content-center bg-light"
+                                 style="height: 400px; overflow: hidden;">
+                                ${imageContent}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 右侧：商品信息 -->
+                    <div class="col-md-6">
+                        <div class="card campus-card">
+                            <div class="card-body">
+                                <!-- 商品名称 -->
+                                <h2 class="mb-3">${escapeHtml(goods.name)}</h2>
+
+                                <!-- 价格（醒目显示） -->
+                                <div class="mb-3">
+                                    <span class="price-tag" style="font-size: 2rem;">${goods.price.toFixed(2)}</span>
+                                </div>
+
+                                <!-- 状态标签 -->
+                                <div class="mb-3">
+                                    <span class="${statusClass}">${statusText}</span>
+                                </div>
+
+                                <!-- 分类 -->
+                                <div class="mb-3">
+                                    <strong>分类：</strong>
+                                    <span class="category-badge">${goods.category?.name || '未分类'}</span>
+                                </div>
+
+                                <!-- 发布时间 -->
+                                <div class="mb-3">
+                                    <strong>发布时间：</strong>
+                                    <span class="text-muted">${formatDateTime(goods.publish_time)}</span>
+                                </div>
+
+                                <!-- 分割线 -->
+                                <hr>
+
+                                <!-- 商品描述 -->
+                                <div class="mb-4">
+                                    <h5>商品描述</h5>
+                                    <p class="text-muted" style="white-space: pre-wrap;">${
+                                        goods.content ? escapeHtml(goods.content) : '暂无描述'
+                                    }</p>
+                                </div>
+
+                                <!-- 分割线 -->
+                                <hr>
+
+                                <!-- 卖家信息 -->
+                                <div class="mb-4">
+                                    <h5>卖家信息</h5>
+                                    <div class="d-flex align-items-center">
+                                        <div class="bg-primary rounded-circle d-flex align-items-center justify-content-center me-3"
+                                             style="width: 50px; height: 50px;">
+                                            <span class="text-white fs-4">${goods.publisher?.username?.charAt(0).toUpperCase() || '?'}</span>
+                                        </div>
+                                        <div>
+                                            <p class="mb-0 fw-bold">${goods.publisher?.username || '未知用户'}</p>
+                                            <p class="mb-0 text-muted small">学号：${goods.publisher?.student_id || '未知'}</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 操作按钮 -->
+                                <div class="d-grid gap-2" id="actionButtons">
+                                    ${buyButton}
+                                    <a href="{{ url_for('index_page') }}" class="btn btn-outline-secondary">
+                                        返回首页
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // 保存商品信息到全局变量，供购买模态框使用
+            window.currentGoods = goods;
+        }
+
+        /**
+         * 显示购买模态框
+         */
+        function showBuyModal() {
+            if (!window.currentGoods) return;
+
+            // 检查登录状态
+            fetch('/api/auth/me', { credentials: 'same-origin' })
+                .then(res => res.json())
+                .then(data => {
+                    if (!data.success) {
+                        showToast('请先登录', 'warning');
+                        setTimeout(() => {
+                            window.location.href = '/login';
+                        }, 1500);
+                        return;
+                    }
+
+                    // 检查是否购买自己的商品
+                    if (data.data.id === window.currentGoods.publisher?.id) {
+                        showToast('不能购买自己发布的商品', 'error');
+                        return;
+                    }
+
+                    // 显示模态框
+                    document.getElementById('buyGoodsId').value = window.currentGoods.id;
+                    document.getElementById('buyGoodsName').textContent = window.currentGoods.name;
+                    document.getElementById('buyGoodsPrice').textContent = '¥' + window.currentGoods.price.toFixed(2);
+                    document.getElementById('buyContact').value = '';
+                    document.getElementById('buyMessage').value = '';
+
+                    const modal = new bootstrap.Modal(document.getElementById('buyModal'));
+                    modal.show();
+                });
+        }
+
+        /**
+         * 处理购买下单
+         */
+        async function handleBuy() {
+            const goodsId = document.getElementById('buyGoodsId').value;
+            const contact = document.getElementById('buyContact').value.trim();
+            const message = document.getElementById('buyMessage').value.trim();
+
+            if (!contact) {
+                showToast('请输入联系方式', 'error');
+                return;
+            }
+
+            const confirmBtn = document.getElementById('confirmBuyBtn');
+            confirmBtn.disabled = true;
+            confirmBtn.textContent = '下单中...';
+
+            try {
+                const response = await fetch('/api/order/create', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({ goods_id: goodsId, contact, message })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    showToast('下单成功！请等待卖家确认', 'success');
+                    bootstrap.Modal.getInstance(document.getElementById('buyModal')).hide();
+                    // 跳转到订单页面
+                    setTimeout(() => {
+                        window.location.href = '/orders';
+                    }, 1500);
+                } else {
+                    showToast(data.message || '下单失败', 'error');
+                }
+            } catch (error) {
+                showToast('网络错误', 'error');
+            } finally {
+                confirmBtn.disabled = false;
+                confirmBtn.textContent = '确认下单';
+            }
+        }
+
+        // ========== 工具函数 ==========
+
+        /**
+         * HTML 转义，防止 XSS
+         */
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        /**
+         * 格式化日期时间
+         */
+        function formatDateTime(timeStr) {
+            if (!timeStr) return '';
+            const date = new Date(timeStr);
+            return date.toLocaleString('zh-CN', {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+
+        // 页面加载时自动获取商品详情
+        document.addEventListener('DOMContentLoaded', loadGoodsDetail);
+    </script>
+</body>
+</html>

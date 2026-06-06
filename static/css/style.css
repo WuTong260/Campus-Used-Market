@@ -1,0 +1,242 @@
+/*!
+ * 校园二手交易平台 - 自定义样式
+ * 补充 Bootstrap 基础样式，添加校园风格
+ */
+
+/* ========== 通用样式 ========== */
+:root {
+    --campus-primary: #2c7be5;    /* 校园蓝 */
+    --campus-secondary: #6c757d;  /* 灰色 */
+    --campus-success: #27a745;   /* 成功绿 */
+    --campus-danger: #dc3545;    /* 危险红 */
+    --campus-warning: #ffc107;   /* 警告黄 */
+    --campus-info: #17a2b8;      /* 信息青 */
+    --campus-light: #f8f9fa;    /* 浅灰背景 */
+    --campus-dark: #343a40;     /* 深色文字 */
+    --price-color: #e63946;       /* 价格红色醒目 */
+}
+
+body {
+    font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background-color: #f5f6fa;
+    min-height: 100vh;
+}
+
+/* ========== 导航栏 ========== */
+.navbar-campus {
+    background: linear-gradient(135deg, #2c7be5 0%, #1a5fc9 100%);
+    box-shadow: 0 2px 10px rgba(44, 123, 229, 0.3);
+}
+
+.navbar-campus .navbar-brand {
+    font-weight: 700;
+    font-size: 1.3rem;
+    color: #fff !important;
+}
+
+.navbar-campus .nav-link {
+    color: rgba(255, 255, 255, 0.85) !important;
+    transition: color 0.3s;
+}
+
+.navbar-campus .nav-link:hover {
+    color: #fff !important;
+}
+
+/* ========== 卡片样式 ========== */
+.campus-card {
+    border: none;
+    border-radius: 12px;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+    transition: transform 0.3s, box-shadow 0.3s;
+    overflow: hidden;
+}
+
+.campus-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.12);
+}
+
+.campus-card .card-img-top {
+    height: 180px;
+    object-fit: cover;
+    background: linear-gradient(135deg, #e9ecef 0%, #dee2e6 100%);
+}
+
+/* ========== 价格样式 ========== */
+.price-tag {
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--price-color);
+}
+
+.price-tag::before {
+    content: '¥';
+    font-size: 1rem;
+    margin-right: 2px;
+}
+
+/* ========== 分类标签 ========== */
+.category-badge {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    background-color: #e9ecef;
+    color: var(--campus-dark);
+    cursor: pointer;
+    transition: all 0.3s;
+}
+
+.category-badge:hover,
+.category-badge.active {
+    background-color: var(--campus-primary);
+    color: #fff;
+}
+
+/* ========== 搜索框 ========== */
+.search-box {
+    border-radius: 25px;
+    padding-left: 20px;
+    border: 2px solid transparent;
+    transition: all 0.3s;
+}
+
+.search-box:focus {
+    border-color: var(--campus-primary);
+    box-shadow: 0 0 0 3px rgba(44, 123, 229, 0.2);
+}
+
+/* ========== 状态标签 ========== */
+.status-badge {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.status-on-sale {
+    background-color: var(--campus-success);
+    color: #fff;
+}
+
+.status-sold {
+    background-color: var(--campus-secondary);
+    color: #fff;
+}
+
+/* ========== 页面标题 ========== */
+.page-header {
+    background: linear-gradient(135deg, #2c7be5 0%, #1a5fc9 100%);
+    color: #fff;
+    padding: 2rem 0;
+    margin-bottom: 2rem;
+    border-radius: 0 0 20px 20px;
+}
+
+/* ========== 表单卡片 ========== */
+.auth-card {
+    max-width: 420px;
+    margin: 0 auto;
+    margin-top: 5vh;
+    border-radius: 16px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+}
+
+.auth-card .card-header {
+    background: linear-gradient(135deg, #2c7be5 0%, #1a5fc9 100%);
+    color: #fff;
+    text-align: center;
+    padding: 1.5rem;
+    border-radius: 16px 16px 0 0;
+    border: none;
+}
+
+.auth-card .card-body {
+    padding: 2rem;
+}
+
+/* ========== 按钮样式 ========== */
+.btn-campus {
+    background: linear-gradient(135deg, #2c7be5 0%, #1a5fc9 100%);
+    border: none;
+    color: #fff;
+    padding: 10px 30px;
+    border-radius: 25px;
+    font-weight: 500;
+    transition: all 0.3s;
+}
+
+.btn-campus:hover {
+    background: linear-gradient(135deg, #1a5fc9 0%, #1557b0 100%);
+    color: #fff;
+    transform: translateY(-2px);
+    box-shadow: 0 5px 20px rgba(44, 123, 229, 0.4);
+}
+
+/* ========== 表格样式 ========== */
+.table-campus {
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.table-campus thead th {
+    background-color: var(--campus-primary);
+    color: #fff;
+    border: none;
+    padding: 1rem;
+    font-weight: 500;
+}
+
+.table-campus tbody tr {
+    transition: background-color 0.2s;
+}
+
+.table-campus tbody tr:hover {
+    background-color: #f8f9fa;
+}
+
+.table-campus td {
+    vertical-align: middle;
+    padding: 1rem;
+    border-color: #e9ecef;
+}
+
+/* ========== 详情页图片 ========== */
+.detail-image {
+    width: 100%;
+    max-height: 400px;
+    object-fit: cover;
+    border-radius: 12px;
+}
+
+/* ========== 空状态 ========== */
+.empty-state {
+    text-align: center;
+    padding: 3rem;
+    color: var(--campus-secondary);
+}
+
+.empty-state i {
+    font-size: 4rem;
+    margin-bottom: 1rem;
+    opacity: 0.5;
+}
+
+/* ========== 响应式调整 ========== */
+@media (max-width: 768px) {
+    .campus-card .card-img-top {
+        height: 150px;
+    }
+
+    .auth-card {
+        margin-top: 2vh;
+        border-radius: 12px;
+    }
+
+    .page-header {
+        border-radius: 0 0 12px 12px;
+    }
+}

@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>首页 - 校园二手交易平台</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- 自定义样式 -->
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body>
+    <!-- 导航栏 -->
+    <nav class="navbar navbar-expand-lg navbar-campus sticky-top">
+        <div class="container">
+            <a class="navbar-brand" href="{{ url_for('index_page') }}">
+                🏫 校园二手交易平台
+            </a>
+
+            <!-- 搜索框 -->
+            <form class="d-flex me-3" id="searchForm" style="flex: 0 0 40%;">
+                <input type="text" class="form-control search-box" id="searchInput"
+                       placeholder="搜索商品名称..." name="keyword">
+                <button type="submit" class="btn btn-light ms-2">搜索</button>
+            </form>
+
+            <div class="d-flex align-items-center">
+                <!-- 未登录显示登录按钮 -->
+                <a href="{{ url_for('login_page') }}" class="btn btn-outline-light me-2" id="loginBtn">登录</a>
+
+                <!-- 已登录显示用户信息 -->
+                <div class="dropdown" id="userDropdown" style="display: none;">
+                    <button class="btn btn-light dropdown-toggle" type="button" id="userMenuBtn"
+                            data-bs-toggle="dropdown">
+                        <span id="currentUser"></span>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><a class="dropdown-item" href="{{ url_for('dashboard_page') }}">我的商品</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item" href="#" id="logoutBtn">退出登录</a></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 主内容区 -->
+    <div class="container mt-4">
+        <!-- 操作栏 -->
+        <div class="row mb-4">
+            <div class="col-md-8">
+                <!-- 分类筛选 -->
+                <div class="d-flex align-items-center flex-wrap gap-2" id="categoryFilters">
+                    <span class="text-muted me-2">分类：</span>
+                    <span class="category-badge active" data-category-id="">全部</span>
+                    <!-- 分类标签由 JS 动态渲染 -->
+                </div>
+            </div>
+            <div class="col-md-4 text-end">
+                <!-- 发布商品按钮 -->
+                <a href="{{ url_for('publish_goods_page') }}" class="btn btn-campus" id="publishBtn">
+                    + 发布商品
+                </a>
+            </div>
+        </div>
+
+        <!-- 商品列表 -->
+        <div class="row" id="goodsList">
+            <!-- 商品卡片由 JS 动态渲染 -->
+            <div class="col-12 text-center py-5">
+                <div class="spinner-border text-primary" role="status"></div>
+                <p class="mt-2 text-muted">加载中...</p>
+            </div>
+        </div>
+
+        <!-- 分页 -->
+        <nav id="pagination" class="d-flex justify-content-center mt-4">
+            <!-- 分页由 JS 动态渲染 -->
+        </nav>
+    </div>
+
+    <!-- Bootstrap 5 JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- API 模块 -->
+    <script src="{{ url_for('static', filename='js/api.js') }}"></script>
+
+    <script>
+        // ========== 全局状态 ==========
+        let currentCategoryId = '';
+        let currentKeyword = '';
+        let currentPage = 1;
+        let categories = [];  // 缓存分类数据
+
+        // ========== 初始化 ==========
+        document.addEventListener('DOMContentLoaded', async function() {
+            // 检查登录状态
+            await checkLoginStatus();
+
+            // 加载分类数据
+            await loadCategories();
+
+            // 加载商品列表
+            await loadGoodsList();
+
+            // 绑定搜索表单提交
+            document.getElementById('searchForm').addEventListener('submit', handleSearch);
+
+            // 绑定退出登录
+            document.getElementById('logoutBtn').addEventListener('click', handleLogout);
+        });
+
+        /**
+         * 检查登录状态
+         * 根据登录状态显示/隐藏用户菜单和登录按钮
+         */
+        async function checkLoginStatus() {
+            try {
+                const result = await AuthAPI.getCurrentUser();
+                if (result.success && result.data.success) {
+                    // 已登录
+                    const user = result.data.data;
+                    document.getElementById('loginBtn').style.display = 'none';
+                    document.getElementById('userDropdown').style.display = 'block';
+                    document.getElementById('currentUser').textContent = user.username + ' (' + user.student_id + ')';
+                }
+            } catch (error) {
+                console.log('未登录');
+            }
+        }
+
+        /**
+         * 加载分类数据
+         * 从后端获取所有分类，渲染分类筛选标签
+         */
+        async function loadCategories() {
+            try {
+                const result = await GoodsAPI.categories();
+                if (result.success && result.data.success) {
+                    categories = result.data.data;
+                    renderCategoryFilters();
+                }
+            } catch (error) {
+                console.error('加载分类失败:', error);
+            }
+        }
+
+        /**
+         * 渲染分类筛选标签
+         * 点击标签切换筛选分类
+         */
+        function renderCategoryFilters() {
+            const container = document.getElementById('categoryFilters');
+            const badges = categories.map(cat =>
+                `<span class="category-badge" data-category-id="${cat.id}">${cat.name}</span>`
+            ).join('');
+
+            container.innerHTML = `
+                <span class="text-muted me-2">分类：</span>
+                <span class="category-badge ${currentCategoryId === '' ? 'active' : ''}" data-category-id="">全部</span>
+                ${badges}
+            `;
+
+            // 绑定点击事件
+            container.querySelectorAll('.category-badge').forEach(badge => {
+                badge.addEventListener('click', function() {
+                    // 切换激活状态
+                    container.querySelectorAll('.category-badge').forEach(b => b.classList.remove('active'));
+                    this.classList.add('active');
+
+                    // 更新筛选条件并重新加载
+                    currentCategoryId = this.dataset.categoryId;
+                    currentPage = 1;
+                    loadGoodsList();
+                });
+            });
+        }
+
+        /**
+         * 加载商品列表
+         * 支持按分类筛选、按名称搜索、分页
+         */
+        async function loadGoodsList() {
+            const goodsListEl = document.getElementById('goodsList');
+            goodsListEl.innerHTML = `
+                <div class="col-12 text-center py-5">
+                    <div class="spinner-border text-primary" role="status"></div>
+                    <p class="mt-2 text-muted">加载中...</p>
+                </div>
+            `;
+
+            try {
+                const result = await GoodsAPI.list({
+                    category_id: currentCategoryId || undefined,
+                    keyword: currentKeyword || undefined,
+                    status: 1,  // 只显示在售商品
+                    page: currentPage,
+                    per_page: 12
+                });
+
+                if (result.success && result.data.success) {
+                    const { items, total, pages } = result.data.data;
+
+                    if (items.length === 0) {
+                        goodsListEl.innerHTML = `
+                            <div class="col-12 empty-state">
+                                <div style="font-size: 4rem; opacity: 0.3;">📦</div>
+                                <h5 class="mt-3">暂无商品</h5>
+                                <p class="text-muted">试试其他分类或关键词</p>
+                            </div>
+                        `;
+                    } else {
+                        renderGoodsCards(items);
+                        renderPagination(pages);
+                    }
+                } else {
+                    goodsListEl.innerHTML = `<div class="col-12 text-center text-muted">加载失败</div>`;
+                }
+            } catch (error) {
+                console.error('加载商品列表失败:', error);
+                goodsListEl.innerHTML = `<div class="col-12 text-center text-muted">网络错误</div>`;
+            }
+        }
+
+        /**
+         * 渲染商品卡片列表
+         * @param {Array} goods - 商品数据数组
+         */
+        function renderGoodsCards(goods) {
+            const goodsListEl = document.getElementById('goodsList');
+            goodsListEl.innerHTML = goods.map(item => {
+                // 根据是否有图片决定显示内容
+                const imageContent = item.image_url
+                    ? `<img src="${item.image_url}" alt="${escapeHtml(item.name)}" style="width: 100%; height: 100%; object-fit: cover;">`
+                    : `<span style="font-size: 3rem; opacity: 0.5;">📱</span>`;
+
+                return `
+                <div class="col-lg-3 col-md-4 col-sm-6 mb-4">
+                    <div class="card campus-card h-100">
+                        <!-- 商品图片 -->
+                        <div class="card-img-top d-flex align-items-center justify-content-center bg-light" style="height: 180px; overflow: hidden;">
+                            ${imageContent}
+                        </div>
+                        <div class="card-body">
+                            <!-- 商品名称 -->
+                            <h5 class="card-title text-truncate">${escapeHtml(item.name)}</h5>
+                            <!-- 分类标签 -->
+                            <p class="mb-2">
+                                <span class="category-badge" style="font-size: 0.75rem;">${item.category?.name || '未分类'}</span>
+                            </p>
+                            <!-- 价格（醒目颜色） -->
+                            <p class="price-tag mb-2">${item.price.toFixed(2)}</p>
+                            <!-- 发布时间 -->
+                            <p class="text-muted small mb-0">
+                                <span>${formatTime(item.publish_time)}</span>
+                            </p>
+                        </div>
+                        <div class="card-footer bg-transparent border-0">
+                            <a href="/goods/${item.id}" class="btn btn-outline-primary w-100">查看详情</a>
+                        </div>
+                    </div>
+                </div>
+                `;
+            }).join('');
+        }
+
+        /**
+         * 渲染分页组件
+         * @param {number} totalPages - 总页数
+         */
+        function renderPagination(totalPages) {
+            const paginationEl = document.getElementById('pagination');
+            if (totalPages <= 1) {
+                paginationEl.innerHTML = '';
+                return;
+            }
+
+            let pagesHtml = '';
+            for (let i = 1; i <= totalPages; i++) {
+                pagesHtml += `
+                    <li class="page-item ${i === currentPage ? 'active' : ''}">
+                        <a class="page-link" href="#" data-page="${i}">${i}</a>
+                    </li>
+                `;
+            }
+
+            paginationEl.innerHTML = `
+                <ul class="pagination">
+                    <li class="page-item ${currentPage === 1 ? 'disabled' : ''}">
+                        <a class="page-link" href="#" data-page="${currentPage - 1}">上一页</a>
+                    </li>
+                    ${pagesHtml}
+                    <li class="page-item ${currentPage === totalPages ? 'disabled' : ''}">
+                        <a class="page-link" href="#" data-page="${currentPage + 1}">下一页</a>
+                    </li>
+                </ul>
+            `;
+
+            // 绑定分页点击
+            paginationEl.querySelectorAll('.page-link').forEach(link => {
+                link.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    const page = parseInt(this.dataset.page);
+                    if (page >= 1 && page <= totalPages) {
+                        currentPage = page;
+                        loadGoodsList();
+                        // 滚动到顶部
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
+                });
+            });
+        }
+
+        /**
+         * 搜索表单提交处理
+         */
+        function handleSearch(e) {
+            e.preventDefault();
+            currentKeyword = document.getElementById('searchInput').value.trim();
+            currentPage = 1;
+            loadGoodsList();
+        }
+
+        /**
+         * 退出登录处理
+         */
+        async function handleLogout(e) {
+            e.preventDefault();
+            try {
+                await AuthAPI.logout();
+                showToast('已退出登录', 'success');
+                setTimeout(() => {
+                    window.location.href = '{{ url_for("index_page") }}';
+                }, 1000);
+            } catch (error) {
+                showToast('退出失败', 'error');
+            }
+        }
+
+        // ========== 工具函数 ==========
+
+        /**
+         * HTML 转义，防止 XSS
+         */
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        /**
+         * 格式化时间
+         */
+        function formatTime(timeStr) {
+            if (!timeStr) return '';
+            const date = new Date(timeStr);
+            const now = new Date();
+            const diff = now - date;
+
+            if (diff < 60000) return '刚刚';
+            if (diff < 3600000) return Math.floor(diff / 60000) + '分钟前';
+            if (diff < 86400000) return Math.floor(diff / 3600000) + '小时前';
+            if (diff < 604800000) return Math.floor(diff / 86400000) + '天前';
+
+            return date.toLocaleDateString('zh-CN');
+        }
+    </script>
+</body>
+</html>

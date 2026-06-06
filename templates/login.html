@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>用户登录 - 校园二手交易平台</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- 自定义样式 -->
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body>
+    <div class="container">
+        <div class="auth-card">
+            <div class="card">
+                <div class="card-header">
+                    <h4 class="mb-0">用户登录</h4>
+                </div>
+                <div class="card-body">
+                    <!-- 登录表单 -->
+                    <form id="loginForm">
+                        <div class="mb-3">
+                            <label for="login_key" class="form-label">用户名/学号</label>
+                            <input type="text" class="form-control" id="login_key" name="login_key"
+                                   placeholder="请输入用户名或学号" required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="password" class="form-label">密码</label>
+                            <input type="password" class="form-control" id="password" name="password"
+                                   placeholder="请输入密码" required>
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-campus" id="submitBtn">
+                                <span id="btnText">登录</span>
+                            </button>
+                        </div>
+                    </form>
+
+                    <!-- 注册链接 -->
+                    <div class="text-center mt-3">
+                        <span class="text-muted">还没有账号？</span>
+                        <a href="{{ url_for('register_page') }}" class="text-primary text-decoration-none">立即注册</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap 5 JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- API 模块 -->
+    <script src="{{ url_for('static', filename='js/api.js') }}"></script>
+
+    <script>
+        /**
+         * 登录表单提交处理
+         * 业务逻辑：
+         * 1. 拦截表单默认提交行为
+         * 2. 调用后端登录 API
+         * 3. 登录成功后跳转到首页
+         *
+         * 防越权说明：
+         * - 登录成功后，后端会创建 session，后续请求通过 session 验证身份
+         */
+        document.getElementById('loginForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+
+            const login_key = document.getElementById('login_key').value.trim();
+            const password = document.getElementById('password').value;
+
+            // 禁用提交按钮
+            const submitBtn = document.getElementById('submitBtn');
+            const btnText = document.getElementById('btnText');
+            submitBtn.disabled = true;
+            btnText.textContent = '登录中...';
+
+            try {
+                const result = await AuthAPI.login(login_key, password);
+
+                if (result.success && result.data.success) {
+                    showToast('登录成功！', 'success');
+                    // 登录成功，跳转到首页
+                    setTimeout(() => {
+                        window.location.href = '{{ url_for("index_page") }}';
+                    }, 1000);
+                } else {
+                    showToast(result.data.message || '登录失败', 'error');
+                }
+            } catch (error) {
+                showToast('网络错误，请稍后重试', 'error');
+            } finally {
+                submitBtn.disabled = false;
+                btnText.textContent = '登录';
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+# ==============================================
+# 校园二手物品交易小平台 - Python 依赖
+# ==============================================
+#
+# 安装命令: pip install -r requirements.txt
+#
+
+# Web 框架
+Flask>=2.3.0
+
+# 数据库 ORM
+Flask-SQLAlchemy>=3.0.0
+PyMySQL>=1.1.0
+
+# 密码加密（Flask 内置 werkzeug 已包含）
+# werkzeug>=2.3.0
+
+# Session 存储（服务器端 session）
+Flask-Session>=0.5.0
+
+# 生产环境 WSGI 服务器
+gunicorn>=21.0.0

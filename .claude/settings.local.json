@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(ls -la \"C:\\\\Users\\\\steph\\\\AppData\\\\Local\\\\Programs\\\\GitHub CLI\\\\\" 2>/dev/null || ls -la \"C:\\\\Program Files\\\\GitHub CLI\\\\\" 2>/dev/null || echo \"Not found in common paths\")",
+      "Read(//c/Users/steph/AppData/Local/Programs/GitHub CLI\" 2>/dev/**)",
+      "Bash(find \"C:\\\\Users\\\\steph\" -name \"gh.exe\" 2>/dev/null | head -5)",
+      "Read(//c/Users/steph/**)",
+      "Bash(ls -la /c/ | head -20)",
+      "Read(//c//**)",
+      "Bash(\"/c/Program Files/GitHub CLI/gh.exe\" --version)",
+      "Bash(\"/c/Program Files \\(x86\\)/GitHub CLI/gh.exe\" --version)"
+    ]
+  }
+}
